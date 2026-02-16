@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Форум PRO</title>
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+  color:white;
+}
+
+.header{
+  padding:15px;
+  text-align:center;
+  font-size:22px;
+  background:#111;
+}
+
+.container{
+  padding:15px;
+}
+
+input, textarea{
+  width:100%;
+  padding:12px;
+  margin:6px 0;
+  border-radius:10px;
+  border:none;
+  font-size:16px;
+}
+
+button{
+  width:100%;
+  padding:10px;
+  border:none;
+  border-radius:10px;
+  background:#2979ff;
+  color:white;
+  font-size:16px;
+  margin-top:6px;
+}
+
+.message{
+  background:#1e2a38;
+  padding:12px;
+  margin-top:12px;
+  border-radius:12px;
+  display:flex;
+  gap:10px;
+}
+
+.avatar{
+  width:45px;
+  height:45px;
+  border-radius:50%;
+}
+
+.msgContent{
+  flex:1;
+}
+
+.name{
+  font-weight:bold;
+  color:#4da3ff;
+}
+
+.small{
+  font-size:12px;
+  opacity:0.6;
+}
+
+.replyBox{
+  background:#111;
+  padding:5px;
+  border-radius:6px;
+  margin-bottom:5px;
+  font-size:12px;
+  opacity:0.8;
+}
+
+.actionBtn{
+  margin-top:5px;
+  background:#ff4081;
+  font-size:14px;
+  padding:6px;
+  width:auto;
+}
+</style>
+</head>
+<body>
+
+<div class="header">🌍 Форум PRO</div>
+
+<div class="container">
+<input id="name" placeholder="Твоё имя">
+<input id="avatar" placeholder="Ссылка на аватар (необязательно)">
+<textarea id="text" placeholder="Напиши сообщение..."></textarea>
+<button onclick="send()">Отправить</button>
+
+<div id="messages"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, onSnapshot, updateDoc, doc, increment } 
+from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCLjUKsaHOm3Lgtri5wDrnusHp_pgCl87Q",
+  authDomain: "forum-b04ac.firebaseapp.com",
+  projectId: "forum-b04ac",
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const messagesDiv = document.getElementById("messages");
+let replyTo = null;
+
+window.send = async function(){
+  const name = document.getElementById("name").value;
+  const text = document.getElementById("text").value;
+  const avatar = document.getElementById("avatar").value;
+
+  if(!name || !text) return;
+
+  await addDoc(collection(db,"messages"),{
+    name:name,
+    text:text,
+    avatar: avatar || "",
+    likes:0,
+    time: Date.now(),
+    reply: replyTo
+  });
+
+  document.getElementById("text").value="";
+  replyTo=null;
+}
+
+onSnapshot(collection(db,"messages"), snapshot=>{
+  messagesDiv.innerHTML="";
+
+  snapshot.forEach(docSnap=>{
+    const data = docSnap.data();
+
+    const msg = document.createElement("div");
+    msg.className="message";
+
+    const avatar = document.createElement("img");
+    avatar.className="avatar";
+    avatar.src = data.avatar || "https://i.imgur.com/6VBx3io.png";
+
+    const content = document.createElement("div");
+    content.className="msgContent";
+
+    content.innerHTML = `
+      <div class="name">${data.name}</div>
+
+      ${data.reply ? `
+        <div class="replyBox">
+          Ответ на: ${data.reply.name}: "${data.reply.text}"
+        </div>
+      ` : ""}
+
+      <div>${data.text}</div>
+
+      <div class="small">
+        ${new Date(data.time).toLocaleString()}
+      </div>
+
+      <button class="actionBtn likeBtn">❤️ ${data.likes || 0}</button>
+      <button class="actionBtn replyBtn">💬 Ответить</button>
+    `;
+
+    content.querySelector(".likeBtn").onclick = async ()=>{
+      await updateDoc(doc(db,"messages",docSnap.id),{
+        likes: increment(1)
+      });
+    };
+
+    content.querySelector(".replyBtn").onclick = ()=>{
+      replyTo = {
+        name: data.name,
+        text: data.text
+      };
+      document.getElementById("text").focus();
+    };
+
+    msg.appendChild(avatar);
+    msg.appendChild(content);
+    messagesDiv.appendChild(msg);
+  });
+});
+</script>
+
+</body>
+</html>
